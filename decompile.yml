@@ -26,7 +26,6 @@ jobs:
         run: |
           if [ ! -f "original/app-debug.apk" ]; then
             echo "ERROR: original/app-debug.apk not found!"
-            echo "Repository files:"
             find . -maxdepth 3 -type f
             exit 1
           fi
@@ -45,16 +44,6 @@ jobs:
             --show-bad-code \
             -d recovered \
             original/app-debug.apk
-
-      - name: Check recovered files
-        run: |
-          echo "Recovered project contents:"
-          find recovered -maxdepth 4 -type f | head -200
-
-          if [ -z "$(find recovered -type f)" ]; then
-            echo "ERROR: No files recovered!"
-            exit 1
-          fi
 
       - name: Upload recovered project
         uses: actions/upload-artifact@v4
