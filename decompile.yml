@@ -1,17 +1,65 @@
+
 name: Decompile APK
-on: workflow_dispatch
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
 jobs:
   decompile:
+    name: Decompile Android APK
     runs-on: ubuntu-latest
+
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
-        with: { distribution: temurin, java-version: 17 }
-      - name: Download jadx
+      - name: Download repository
+        uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Check APK
         run: |
-          curl -L -o jadx.zip https://github.com/skylot/jadx/releases/download/v1.5.0/jadx-1.5.0.zip
+          if [ ! -f "original/app-debug.apk" ]; then
+            echo "ERROR: original/app-debug.apk not found!"
+            echo "Repository files:"
+            find . -maxdepth 3 -type f
+            exit 1
+          fi
+
+      - name: Download JADX
+        run: |
+          curl -fL -o jadx.zip \
+            https://github.com/skylot/jadx/releases/download/v1.5.0/jadx-1.5.0.zip
           unzip -q jadx.zip -d jadx
-      - name: Decompile into a Gradle project
-        run: ./jadx/bin/jadx --export-gradle --show-bad-code -d recovered original/app-debug.apk || true
-      - uses: actions/upload-artifact@v4
-        with: { name: recovered-project, path: recovered }
+          chmod +x jadx/bin/jadx
+
+      - name: Decompile APK
+        run: |
+          ./jadx/bin/jadx \
+            --export-gradle \
+            --show-bad-code \
+            -d recovered \
+            original/app-debug.apk
+
+      - name: Check recovered files
+        run: |
+          echo "Recovered project contents:"
+          find recovered -maxdepth 4 -type f | head -200
+
+          if [ -z "$(find recovered -type f)" ]; then
+            echo "ERROR: No files recovered!"
+            exit 1
+          fi
+
+      - name: Upload recovered project
+        uses: actions/upload-artifact@v4
+        with:
+          name: recovered-project
+          path: recovered/
+          if-no-files-found: error
+          retention-days: 7
