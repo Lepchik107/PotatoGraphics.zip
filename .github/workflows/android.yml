@@ -12,14 +12,16 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Extract ZIP
+      - name: Find and Extract ZIP
         run: |
           ZIP=$(find . -maxdepth 1 -name '*.zip' | head -n 1)
           if [ -z "$ZIP" ]; then
-            echo "ZIP archive not found"
+            echo "ERROR: ZIP archive not found"
             exit 1
           fi
+          mkdir project
           unzip -q "$ZIP" -d project
+          echo "ZIP extracted successfully"
 
       - name: Setup Java
         uses: actions/setup-java@v4
@@ -32,16 +34,25 @@ jobs:
 
       - name: Setup Android SDK
         uses: android-actions/setup-android@v3
-        with:
-          packages: |
-            platform-tools
-            platforms;android-35
-            build-tools;35.0.0
+
+      - name: Install SDK packages
+        run: |
+          yes | sdkmanager --licenses
+          sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Find Gradle Project
+        run: |
+          find project -name gradlew -type f
 
       - name: Build APK
-        working-directory: project
         run: |
-          chmod +x gradlew
+          GRADLEW=$(find project -name gradlew -type f | head -n 1)
+          if [ -z "$GRADLEW" ]; then
+            echo "ERROR: gradlew not found in ZIP"
+            exit 1
+          fi
+          chmod +x "$GRADLEW"
+          cd "$(dirname "$GRADLEW")"
           ./gradlew assembleDebug
 
       - name: Upload APK
@@ -49,3 +60,4 @@ jobs:
         with:
           name: PotatoGraphics-APK
           path: project/**/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
