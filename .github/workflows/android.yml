@@ -12,16 +12,16 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Extract project
+      - name: Extract ZIP
         run: |
           ZIP=$(find . -maxdepth 1 -name '*.zip' | head -n 1)
           if [ -z "$ZIP" ]; then
             echo "ZIP archive not found"
             exit 1
           fi
-          unzip -o "$ZIP" -d .
+          unzip -q "$ZIP" -d project
 
-      - name: Setup Java 17
+      - name: Setup Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -29,27 +29,23 @@ jobs:
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.9'
 
       - name: Setup Android SDK
         uses: android-actions/setup-android@v3
         with:
-          accept-android-sdk-licenses: true
-
-      - name: Accept SDK licenses
-        run: yes | sdkmanager --licenses
-
-      - name: Install Android SDK
-        run: |
-          sdkmanager "platforms;android-35" "build-tools;35.0.0"
+          packages: |
+            platform-tools
+            platforms;android-35
+            build-tools;35.0.0
 
       - name: Build APK
-        run: gradle -p PotatoGraphics assembleDebug
+        working-directory: project
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: PotatoGraphics-APK
-          path: PotatoGraphics/app/build/outputs/apk/debug/*.apk
-          if-no-files-found: error
+          path: project/**/build/outputs/apk/debug/*.apk
