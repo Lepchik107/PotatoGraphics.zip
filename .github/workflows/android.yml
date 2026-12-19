@@ -3,6 +3,9 @@ name: Build Potato Graphics
 
 on:
   workflow_dispatch:
+  push:
+    paths:
+      - '**'
 
 jobs:
   build:
@@ -12,16 +15,15 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Find and Extract ZIP
+      - name: Extract ZIP
         run: |
           ZIP=$(find . -maxdepth 1 -name '*.zip' | head -n 1)
           if [ -z "$ZIP" ]; then
-            echo "ERROR: ZIP archive not found"
+            echo "ZIP archive not found"
             exit 1
           fi
-          mkdir project
+          mkdir -p project
           unzip -q "$ZIP" -d project
-          echo "ZIP extracted successfully"
 
       - name: Setup Java
         uses: actions/setup-java@v4
@@ -29,31 +31,25 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v4
-
       - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools'
 
-      - name: Install SDK packages
+      - name: Install Android packages
         run: |
-          yes | sdkmanager --licenses
-          sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
-
-      - name: Find Gradle Project
-        run: |
-          find project -name gradlew -type f
+          sdkmanager "platforms;android-35" "build-tools;35.0.0"
 
       - name: Build APK
         run: |
-          GRADLEW=$(find project -name gradlew -type f | head -n 1)
-          if [ -z "$GRADLEW" ]; then
-            echo "ERROR: gradlew not found in ZIP"
+          GRADLE=$(find project -name gradlew -type f | head -n 1)
+          if [ -z "$GRADLE" ]; then
+            echo "gradlew not found in ZIP"
             exit 1
           fi
-          chmod +x "$GRADLEW"
-          cd "$(dirname "$GRADLEW")"
-          ./gradlew assembleDebug
+          cd "$(dirname "$GRADLE")"
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
